@@ -71,7 +71,7 @@
 					"source": {
 						"type": "PostgreSqlV2Source",
 						"query": {
-							"value": "select * from @{activity('Read Table Details').output.firstRow.source_schema_name}.@{activity('Read Table Details').output.firstRow.source_table_name}",
+							"value": "@if(\n    equals(activity('Read Table Details').output.firstRow.load_type, 'FULL'),\n    concat(\n        'SELECT * FROM ',\n        activity('Read Table Details').output.firstRow.source_schema_name,\n        '.',\n        activity('Read Table Details').output.firstRow.source_table_name\n    ),\n    concat(\n        'SELECT * FROM ',\n        activity('Read Table Details').output.firstRow.source_schema_name,\n        '.',\n        activity('Read Table Details').output.firstRow.source_table_name,\n        ' WHERE ',\n        activity('Read Table Details').output.firstRow.watermark_column,\n        ' > ''',\n        variables('watermark_var'),\n        ''''\n    )\n)",
 							"type": "Expression"
 						},
 						"queryTimeout": "02:00:00"
@@ -184,6 +184,14 @@
 						},
 						"landing_timestamp": {
 							"value": "@variables('start_time')",
+							"type": "Expression"
+						},
+						"load_type": {
+							"value": "@activity('Read Table Details').output.firstRow.load_type",
+							"type": "Expression"
+						},
+						"merge_keys": {
+							"value": "@concat(activity('Read Table Details').output.firstRow.merge_keys,'')",
 							"type": "Expression"
 						}
 					}
@@ -303,6 +311,56 @@
 									"value": "@activity('Read_Watermark_table').output.firstRow.watermark_value",
 									"type": "Expression"
 								}
+							}
+						}
+					]
+				}
+			},
+			{
+				"name": "Update Watermark for Merge",
+				"type": "IfCondition",
+				"dependsOn": [
+					{
+						"activity": "Success_status_update",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"userProperties": [],
+				"typeProperties": {
+					"expression": {
+						"value": "@not(equals(activity('Read Table Details').output.firstRow,'FULL'))",
+						"type": "Expression"
+					},
+					"ifTrueActivities": [
+						{
+							"name": "Script1",
+							"type": "Script",
+							"dependsOn": [],
+							"policy": {
+								"timeout": "0.12:00:00",
+								"retry": 0,
+								"retryIntervalInSeconds": 30,
+								"secureOutput": false,
+								"secureInput": false
+							},
+							"userProperties": [],
+							"linkedServiceName": {
+								"referenceName": "ls_caresync_sql_db",
+								"type": "LinkedServiceReference"
+							},
+							"typeProperties": {
+								"scripts": [
+									{
+										"type": "Query",
+										"text": {
+											"value": "update [ctrl].[watermark]\nset watermark_value = SYSUTCDATETIME\nwhere table_id = @{pipeline().parameters.table_id}",
+											"type": "Expression"
+										}
+									}
+								],
+								"scriptBlockExecutionTimeout": "02:00:00"
 							}
 						}
 					]

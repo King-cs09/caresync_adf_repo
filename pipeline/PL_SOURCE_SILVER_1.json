@@ -200,7 +200,7 @@
 				}
 			},
 			{
-				"name": "Failed_status_update",
+				"name": "Success_status_update",
 				"type": "Script",
 				"dependsOn": [
 					{

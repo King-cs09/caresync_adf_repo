@@ -1,0 +1,32 @@
+{
+	"name": "DS_BINARY_CSV",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "ls_caresync_storage_account",
+			"type": "LinkedServiceReference"
+		},
+		"parameters": {
+			"source_path": {
+				"type": "string"
+			},
+			"container_name": {
+				"type": "string"
+			}
+		},
+		"annotations": [],
+		"type": "Binary",
+		"typeProperties": {
+			"location": {
+				"type": "AzureBlobFSLocation",
+				"folderPath": {
+					"value": "@dataset().source_path",
+					"type": "Expression"
+				},
+				"fileSystem": {
+					"value": "@dataset().container_name",
+					"type": "Expression"
+				}
+			}
+		}
+	}
+}

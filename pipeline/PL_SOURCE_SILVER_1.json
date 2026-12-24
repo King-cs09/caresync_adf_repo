@@ -206,7 +206,7 @@
 				"type": "Script",
 				"dependsOn": [
 					{
-						"activity": "BRONZE_TO_SILVER",
+						"activity": "Update Watermark for Merge",
 						"dependencyConditions": [
 							"Succeeded"
 						]
@@ -321,7 +321,7 @@
 				"type": "IfCondition",
 				"dependsOn": [
 					{
-						"activity": "Success_status_update",
+						"activity": "BRONZE_TO_SILVER",
 						"dependencyConditions": [
 							"Succeeded"
 						]

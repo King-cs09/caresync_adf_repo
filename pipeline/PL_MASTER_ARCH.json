@@ -28,7 +28,14 @@
 			{
 				"name": "SOURCE_TO_SILVER_ADLS_CSV",
 				"type": "ExecutePipeline",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "SOURCE_TO_SILVER_POSTGRES",
+						"dependencyConditions": [
+							"Completed"
+						]
+					}
+				],
 				"policy": {
 					"secureInput": false
 				},
@@ -54,12 +61,6 @@
 				"dependsOn": [
 					{
 						"activity": "SOURCE_TO_SILVER_ADLS_CSV",
-						"dependencyConditions": [
-							"Completed"
-						]
-					},
-					{
-						"activity": "SOURCE_TO_SILVER_POSTGRES",
 						"dependencyConditions": [
 							"Completed"
 						]

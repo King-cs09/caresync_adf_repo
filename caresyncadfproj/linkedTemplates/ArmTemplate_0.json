@@ -202,6 +202,43 @@
 			]
 		},
 		{
+			"name": "[concat(parameters('factoryName'), '/DS_BINARY_CSV')]",
+			"type": "Microsoft.DataFactory/factories/datasets",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"linkedServiceName": {
+					"referenceName": "ls_caresync_storage_account",
+					"type": "LinkedServiceReference"
+				},
+				"parameters": {
+					"source_path": {
+						"type": "string"
+					},
+					"container_name": {
+						"type": "string"
+					}
+				},
+				"annotations": [],
+				"type": "Binary",
+				"typeProperties": {
+					"location": {
+						"type": "AzureBlobFSLocation",
+						"folderPath": {
+							"value": "@dataset().source_path",
+							"type": "Expression"
+						},
+						"fileSystem": {
+							"value": "@dataset().container_name",
+							"type": "Expression"
+						}
+					}
+				}
+			},
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/linkedServices/ls_caresync_storage_account')]"
+			]
+		},
+		{
 			"name": "[concat(parameters('factoryName'), '/DS_Postgres_neondb')]",
 			"type": "Microsoft.DataFactory/factories/datasets",
 			"apiVersion": "2018-06-01",
@@ -291,79 +328,11 @@
 						}
 					},
 					{
-						"name": "Copy data1",
-						"type": "Copy",
-						"dependsOn": [
-							{
-								"activity": "If Condition1",
-								"dependencyConditions": [
-									"Succeeded"
-								]
-							}
-						],
-						"policy": {
-							"timeout": "0.12:00:00",
-							"retry": 0,
-							"retryIntervalInSeconds": 30,
-							"secureOutput": false,
-							"secureInput": false
-						},
-						"userProperties": [],
-						"typeProperties": {
-							"source": {
-								"type": "PostgreSqlV2Source",
-								"query": {
-									"value": "@if(\n    equals(activity('Read Table Details').output.firstRow.load_type, 'FULL'),\n    concat(\n        'SELECT * FROM ',\n        activity('Read Table Details').output.firstRow.source_schema_name,\n        '.',\n        activity('Read Table Details').output.firstRow.source_table_name\n    ),\n    concat(\n        'SELECT * FROM ',\n        activity('Read Table Details').output.firstRow.source_schema_name,\n        '.',\n        activity('Read Table Details').output.firstRow.source_table_name,\n        ' WHERE ',\n        activity('Read Table Details').output.firstRow.watermark_column,\n        ' > ''',\n        variables('watermark_var'),\n        ''''\n    )\n)",
-									"type": "Expression"
-								},
-								"queryTimeout": "02:00:00"
-							},
-							"sink": {
-								"type": "ParquetSink",
-								"storeSettings": {
-									"type": "AzureBlobFSWriteSettings"
-								},
-								"formatSettings": {
-									"type": "ParquetWriteSettings"
-								}
-							},
-							"enableStaging": false,
-							"translator": {
-								"type": "TabularTranslator",
-								"typeConversion": true,
-								"typeConversionSettings": {
-									"allowDataTruncation": true,
-									"treatBooleanAsNumber": false
-								}
-							}
-						},
-						"inputs": [
-							{
-								"referenceName": "DS_Postgres_neondb",
-								"type": "DatasetReference",
-								"parameters": {}
-							}
-						],
-						"outputs": [
-							{
-								"referenceName": "DS_PARQUET_NEON_LANDZONE",
-								"type": "DatasetReference",
-								"parameters": {
-									"container": "landing-zone",
-									"directory": {
-										"value": "@concat(\n    activity('Read Table Details').output.firstRow.source_system,\n    '/',\n    activity('Read Table Details').output.firstRow.source_table_name,'/',variables('start_time')\n)",
-										"type": "Expression"
-									}
-								}
-							}
-						]
-					},
-					{
 						"name": "LANDING_TO_BRONZE",
 						"type": "DatabricksNotebook",
 						"dependsOn": [
 							{
-								"activity": "Copy data1",
+								"activity": "Check Source System",
 								"dependencyConditions": [
 									"Succeeded"
 								]
@@ -390,6 +359,10 @@
 								},
 								"landing_timestamp": {
 									"value": "@variables('start_time')",
+									"type": "Expression"
+								},
+								"source_file_format": {
+									"value": "@coalesce(activity('Read Table Details').output.firstRow.source_file_format,'')",
 									"type": "Expression"
 								}
 							}
@@ -449,7 +422,7 @@
 						"type": "Script",
 						"dependsOn": [
 							{
-								"activity": "BRONZE_TO_SILVER",
+								"activity": "Update Watermark for Merge",
 								"dependencyConditions": [
 									"Succeeded"
 								]
@@ -565,7 +538,7 @@
 						"type": "IfCondition",
 						"dependsOn": [
 							{
-								"activity": "Success_status_update",
+								"activity": "BRONZE_TO_SILVER",
 								"dependencyConditions": [
 									"Succeeded"
 								]
@@ -609,6 +582,161 @@
 								}
 							]
 						}
+					},
+					{
+						"name": "Check Source System",
+						"type": "Switch",
+						"dependsOn": [
+							{
+								"activity": "If Condition1",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"userProperties": [],
+						"typeProperties": {
+							"on": {
+								"value": "@activity('Read Table Details').output.firstRow.source_system",
+								"type": "Expression"
+							},
+							"cases": [
+								{
+									"value": "neon_postgres",
+									"activities": [
+										{
+											"name": "INGEST neon_postgres",
+											"type": "Copy",
+											"dependsOn": [],
+											"policy": {
+												"timeout": "0.12:00:00",
+												"retry": 0,
+												"retryIntervalInSeconds": 30,
+												"secureOutput": false,
+												"secureInput": false
+											},
+											"userProperties": [],
+											"typeProperties": {
+												"source": {
+													"type": "PostgreSqlV2Source",
+													"query": {
+														"value": "@if(\n    equals(activity('Read Table Details').output.firstRow.load_type, 'FULL'),\n    concat(\n        'SELECT * FROM ',\n        activity('Read Table Details').output.firstRow.source_schema_name,\n        '.',\n        activity('Read Table Details').output.firstRow.source_table_name\n    ),\n    concat(\n        'SELECT * FROM ',\n        activity('Read Table Details').output.firstRow.source_schema_name,\n        '.',\n        activity('Read Table Details').output.firstRow.source_table_name,\n        ' WHERE ',\n        activity('Read Table Details').output.firstRow.watermark_column,\n        ' > ''',\n        variables('watermark_var'),\n        ''''\n    )\n)",
+														"type": "Expression"
+													},
+													"queryTimeout": "02:00:00"
+												},
+												"sink": {
+													"type": "ParquetSink",
+													"storeSettings": {
+														"type": "AzureBlobFSWriteSettings"
+													},
+													"formatSettings": {
+														"type": "ParquetWriteSettings"
+													}
+												},
+												"enableStaging": false,
+												"translator": {
+													"type": "TabularTranslator",
+													"typeConversion": true,
+													"typeConversionSettings": {
+														"allowDataTruncation": true,
+														"treatBooleanAsNumber": false
+													}
+												}
+											},
+											"inputs": [
+												{
+													"referenceName": "DS_Postgres_neondb",
+													"type": "DatasetReference",
+													"parameters": {}
+												}
+											],
+											"outputs": [
+												{
+													"referenceName": "DS_PARQUET_NEON_LANDZONE",
+													"type": "DatasetReference",
+													"parameters": {
+														"container": "landing-zone",
+														"directory": {
+															"value": "@concat(\n    activity('Read Table Details').output.firstRow.source_system,\n    '/',\n    activity('Read Table Details').output.firstRow.source_table_name,'/',variables('start_time')\n)",
+															"type": "Expression"
+														}
+													}
+												}
+											]
+										}
+									]
+								},
+								{
+									"value": "adls_csv",
+									"activities": [
+										{
+											"name": "Ingest adls_csv",
+											"type": "Copy",
+											"dependsOn": [],
+											"policy": {
+												"timeout": "0.12:00:00",
+												"retry": 0,
+												"retryIntervalInSeconds": 30,
+												"secureOutput": false,
+												"secureInput": false
+											},
+											"userProperties": [],
+											"typeProperties": {
+												"source": {
+													"type": "BinarySource",
+													"storeSettings": {
+														"type": "AzureBlobFSReadSettings",
+														"recursive": false,
+														"modifiedDatetimeStart": {
+															"value": "@variables('watermark_var')",
+															"type": "Expression"
+														},
+														"deleteFilesAfterCompletion": false
+													},
+													"formatSettings": {
+														"type": "BinaryReadSettings"
+													}
+												},
+												"sink": {
+													"type": "BinarySink",
+													"storeSettings": {
+														"type": "AzureBlobFSWriteSettings"
+													}
+												},
+												"enableStaging": false
+											},
+											"inputs": [
+												{
+													"referenceName": "DS_BINARY_CSV",
+													"type": "DatasetReference",
+													"parameters": {
+														"source_path": {
+															"value": "@activity('Read Table Details').output.firstRow.source_path",
+															"type": "Expression"
+														},
+														"container_name": "source-data"
+													}
+												}
+											],
+											"outputs": [
+												{
+													"referenceName": "DS_BINARY_CSV",
+													"type": "DatasetReference",
+													"parameters": {
+														"source_path": {
+															"value": "@concat(\n    activity('Read Table Details').output.firstRow.source_system,\n    '/',\n    activity('Read Table Details').output.firstRow.source_table_name,'/',variables('start_time')\n)",
+															"type": "Expression"
+														},
+														"container_name": "landing-zone"
+													}
+												}
+											]
+										}
+									]
+								}
+							]
+						}
 					}
 				],
 				"policy": {
@@ -635,10 +763,11 @@
 			},
 			"dependsOn": [
 				"[concat(variables('factoryId'), '/datasets/DS_SQLDB')]",
+				"[concat(variables('factoryId'), '/linkedServices/LS_ADB_')]",
+				"[concat(variables('factoryId'), '/linkedServices/ls_caresync_sql_db')]",
 				"[concat(variables('factoryId'), '/datasets/DS_Postgres_neondb')]",
 				"[concat(variables('factoryId'), '/datasets/DS_PARQUET_NEON_LANDZONE')]",
-				"[concat(variables('factoryId'), '/linkedServices/LS_ADB_')]",
-				"[concat(variables('factoryId'), '/linkedServices/ls_caresync_sql_db')]"
+				"[concat(variables('factoryId'), '/datasets/DS_BINARY_CSV')]"
 			]
 		},
 		{

@@ -180,6 +180,23 @@
 								],
 								"scriptBlockExecutionTimeout": "02:00:00"
 							}
+						},
+						{
+							"name": "Pipeline_Failed_Act",
+							"type": "Fail",
+							"dependsOn": [
+								{
+									"activity": "SILVER_TO_GOLD",
+									"dependencyConditions": [
+										"Failed"
+									]
+								}
+							],
+							"userProperties": [],
+							"typeProperties": {
+								"message": "Silver_TO_Gold_NB_Failed",
+								"errorCode": "500"
+							}
 						}
 					]
 				}

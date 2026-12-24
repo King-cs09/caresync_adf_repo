@@ -1,0 +1,45 @@
+{
+	"$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
+	"contentVersion": "1.0.0.0",
+	"parameters": {
+		"factoryName": {
+			"value": "caresyncadfproj"
+		},
+		"ls_caresync_storage_account_accountKey": {
+			"value": ""
+		},
+		"LS_ADB__properties_typeProperties_existingClusterId": {
+			"value": "1222-121718-gtbrl42j"
+		},
+		"ls_caresync_sql_db_properties_typeProperties_server": {
+			"value": "spartanssqlserver.database.windows.net"
+		},
+		"ls_caresync_sql_db_properties_typeProperties_database": {
+			"value": "caresync"
+		},
+		"ls_caresync_sql_db_properties_typeProperties_userName": {
+			"value": "spartansadmin"
+		},
+		"ls_caresync_storage_account_properties_typeProperties_url": {
+			"value": "https://caresyncstorageacc.dfs.core.windows.net/"
+		},
+		"ls_key_vault_spartans_properties_typeProperties_baseUrl": {
+			"value": "https://key-vault-spartans.vault.azure.net/"
+		},
+		"ls_neonpostgres_properties_typeProperties_server": {
+			"value": "ep-dawn-credit-bingfr2i-pooler.c-5.ap-southeast-1.aws.neon.tech"
+		},
+		"ls_neonpostgres_properties_typeProperties_database": {
+			"value": "neondb"
+		},
+		"ls_neonpostgres_properties_typeProperties_username": {
+			"value": "neondb_owner"
+		},
+		"containerUri": {
+			"value": ""
+		},
+		"containerSasToken": {
+			"value": ""
+		}
+	}
+}

@@ -34,8 +34,6 @@
 			{
 				"name": "INGEST_TABLES",
 				"type": "ForEach",
-				"state": "Inactive",
-				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "SOURCE_TABLES_LIST",

@@ -18,7 +18,7 @@
 					"source": {
 						"type": "AzureSqlSource",
 						"sqlReaderQuery": {
-							"value": "select * from [ctrl].[audit_log]\nwhere adf_run_id=@{pipeline().parameters.adf_run_id}",
+							"value": "select * from [ctrl].[audit_log]\nwhere adf_run_id='@{pipeline().parameters.adf_run_id}'",
 							"type": "Expression"
 						},
 						"queryTimeout": "02:00:00",
@@ -40,12 +40,6 @@
 						"dependencyConditions": [
 							"Succeeded"
 						]
-					},
-					{
-						"activity": "Get Data",
-						"dependencyConditions": [
-							"Succeeded"
-						]
 					}
 				],
 				"policy": {
@@ -64,7 +58,14 @@
 			{
 				"name": "Check Failed or Success",
 				"type": "Lookup",
-				"dependsOn": [],
+				"dependsOn": [
+					{
+						"activity": "Get Data",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
 				"policy": {
 					"timeout": "0.12:00:00",
 					"retry": 0,
@@ -77,7 +78,7 @@
 					"source": {
 						"type": "AzureSqlSource",
 						"sqlReaderQuery": {
-							"value": "select count(*)check_count from [ctrl].[audit_log]\nwhere adf_run_id=@{pipeline().parameters.adf_run_id}\nand status != 'success'",
+							"value": "select count(*)check_count from [ctrl].[audit_log]\nwhere adf_run_id='@{pipeline().parameters.adf_run_id}'\nand status != 'success'",
 							"type": "Expression"
 						},
 						"queryTimeout": "02:00:00",
@@ -93,14 +94,7 @@
 			{
 				"name": "receipents",
 				"type": "SetVariable",
-				"dependsOn": [
-					{
-						"activity": "Subject",
-						"dependencyConditions": [
-							"Succeeded"
-						]
-					}
-				],
+				"dependsOn": [],
 				"policy": {
 					"secureOutput": false,
 					"secureInput": false
@@ -114,14 +108,7 @@
 			{
 				"name": "Header",
 				"type": "SetVariable",
-				"dependsOn": [
-					{
-						"activity": "receipents",
-						"dependencyConditions": [
-							"Succeeded"
-						]
-					}
-				],
+				"dependsOn": [],
 				"policy": {
 					"secureOutput": false,
 					"secureInput": false
@@ -135,14 +122,7 @@
 			{
 				"name": "Footer",
 				"type": "SetVariable",
-				"dependsOn": [
-					{
-						"activity": "Header",
-						"dependencyConditions": [
-							"Succeeded"
-						]
-					}
-				],
+				"dependsOn": [],
 				"policy": {
 					"secureOutput": false,
 					"secureInput": false
@@ -158,6 +138,24 @@
 				"type": "SetVariable",
 				"dependsOn": [
 					{
+						"activity": "Subject",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "receipents",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "Header",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
 						"activity": "Footer",
 						"dependencyConditions": [
 							"Succeeded"
@@ -172,9 +170,63 @@
 				"typeProperties": {
 					"variableName": "Logic_App",
 					"value": {
-						"value": "{\n\"subject\":\"@{variables('m_subject')}\",\n\"email_receipients\":\"@{variables('email_receipients')}\",\n\"body_header\": \"@{variables('Header')}\",\n\"body_footer\": \"@{variables('Footer')}\",\n\"status_table\": activity('Get Data').output.value\n}\n",
+						"value": "{\n\"subject\":\"@{variables('m_subject')}\",\n\"email_receipients\":\"@{variables('email_receipients')}\",\n\"body_header\": \"@{variables('Header')}\",\n\"body_footer\": \"@{variables('Footer')}\",\n\"status_table\": @{activity('Get Data').output.value}\n}\n",
 						"type": "Expression"
 					}
+				}
+			},
+			{
+				"name": "Logic_App_Call",
+				"type": "WebActivity",
+				"dependsOn": [
+					{
+						"activity": "LogicApp_BODY",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "Logic_app_url",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"method": "POST",
+					"headers": {
+						"Content-Type": "application/json"
+					},
+					"url": {
+						"value": "@variables('url')",
+						"type": "Expression"
+					},
+					"body": {
+						"value": "@variables('Logic_App')",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "Logic_app_url",
+				"type": "SetVariable",
+				"dependsOn": [],
+				"policy": {
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"variableName": "url",
+					"value": "https://prod-03.centralindia.logic.azure.com:443/workflows/2374d5108abb4519a1202e06aca23d5e/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=qgtBFh2mKEsGC4CK2B0yrGdQbfC3ev9wazSy822ASAU"
 				}
 			}
 		],
@@ -198,6 +250,9 @@
 				"type": "String"
 			},
 			"Logic_App": {
+				"type": "String"
+			},
+			"url": {
 				"type": "String"
 			}
 		},

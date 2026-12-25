@@ -1,0 +1,206 @@
+{
+	"name": "PL_SEND_MAIL",
+	"properties": {
+		"activities": [
+			{
+				"name": "Get Data",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "AzureSqlSource",
+						"sqlReaderQuery": {
+							"value": "select * from [ctrl].[audit_log]\nwhere adf_run_id=@{pipeline().parameters.adf_run_id}",
+							"type": "Expression"
+						},
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "DS_SQLDB",
+						"type": "DatasetReference"
+					},
+					"firstRowOnly": false
+				}
+			},
+			{
+				"name": "Subject",
+				"type": "SetVariable",
+				"dependsOn": [
+					{
+						"activity": "Check Failed or Success",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					},
+					{
+						"activity": "Get Data",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"variableName": "m_subject",
+					"value": {
+						"value": "@concat(\r\n    'CARESYNC PROD | Daily Report | Transaction & Redeem Data - ',\r\n    if(\r\n        greater(activity('Check Failed or Success').output.firstRow.check_count, 0),\r\n        'Failed',\r\n        'Success'\r\n    )\r\n)",
+						"type": "Expression"
+					}
+				}
+			},
+			{
+				"name": "Check Failed or Success",
+				"type": "Lookup",
+				"dependsOn": [],
+				"policy": {
+					"timeout": "0.12:00:00",
+					"retry": 0,
+					"retryIntervalInSeconds": 30,
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"source": {
+						"type": "AzureSqlSource",
+						"sqlReaderQuery": {
+							"value": "select count(*)check_count from [ctrl].[audit_log]\nwhere adf_run_id=@{pipeline().parameters.adf_run_id}\nand status != 'success'",
+							"type": "Expression"
+						},
+						"queryTimeout": "02:00:00",
+						"partitionOption": "None"
+					},
+					"dataset": {
+						"referenceName": "DS_SQLDB",
+						"type": "DatasetReference"
+					},
+					"firstRowOnly": true
+				}
+			},
+			{
+				"name": "receipents",
+				"type": "SetVariable",
+				"dependsOn": [
+					{
+						"activity": "Subject",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"variableName": "email_receipients",
+					"value": "gauravkinge@gmail.com"
+				}
+			},
+			{
+				"name": "Header",
+				"type": "SetVariable",
+				"dependsOn": [
+					{
+						"activity": "receipents",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"variableName": "Header",
+					"value": "Please find below ENB Redemption & Accrual data of Dealer & Non-Dealer"
+				}
+			},
+			{
+				"name": "Footer",
+				"type": "SetVariable",
+				"dependsOn": [
+					{
+						"activity": "Header",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"variableName": "Footer",
+					"value": "Incase of any queries reach out to \nsupport@gcc.com"
+				}
+			},
+			{
+				"name": "LogicApp_BODY",
+				"type": "SetVariable",
+				"dependsOn": [
+					{
+						"activity": "Footer",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureOutput": false,
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"variableName": "Logic_App",
+					"value": {
+						"value": "{\n\"subject\":\"@{variables('m_subject')}\",\n\"email_receipients\":\"@{variables('email_receipients')}\",\n\"body_header\": \"@{variables('Header')}\",\n\"body_footer\": \"@{variables('Footer')}\",\n\"status_table\": activity('Get Data').output.value\n}\n",
+						"type": "Expression"
+					}
+				}
+			}
+		],
+		"parameters": {
+			"adf_run_id": {
+				"type": "string",
+				"defaultValue": "bd14e229-d454-4c2b-9838-31f745532022"
+			}
+		},
+		"variables": {
+			"m_subject": {
+				"type": "String"
+			},
+			"email_receipients": {
+				"type": "String"
+			},
+			"Header": {
+				"type": "String"
+			},
+			"Footer": {
+				"type": "String"
+			},
+			"Logic_App": {
+				"type": "String"
+			}
+		},
+		"annotations": []
+	}
+}
